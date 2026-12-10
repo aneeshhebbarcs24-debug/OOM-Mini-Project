@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Book Slot &amp; Payment — Farmer Procurement Slot Booking System</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header id="topbar" class="topbar"></header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1>Book Procurement Slot</h1>
+        <p>Enter crop details and quantity, review estimated amount, and confirm your booking.</p>
+      </div>
+      <a href="centres.html" class="btn btn-secondary">Change Centre / Slot</a>
+    </div>
+
+    <div id="bookingAlert" class="notice hidden"></div>
+
+    <div class="grid-2" id="bookingFormGrid">
+      <!-- Left: Slot & Crop Form -->
+      <section class="card">
+        <h2 class="card-title">1. Slot &amp; Crop Details</h2>
+
+        <div class="summary-box" style="margin-bottom:14px;">
+          <div class="kv-list" id="slotSummary"></div>
+        </div>
+
+        <form id="bookForm">
+          <div class="form-row">
+            <label for="slotSelect">Choose Available Slot</label>
+            <select id="slotSelect" required></select>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-row">
+              <label for="cropTypeSelect">Crop Type</label>
+              <select id="cropTypeSelect" required></select>
+            </div>
+            <div class="form-row">
+              <label for="cropSelect">Crop</label>
+              <select id="cropSelect" required></select>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-row">
+              <label for="qtyInput">Quantity (Quintals)</label>
+              <input type="number" id="qtyInput" min="1" step="0.5" value="10" required />
+              <div id="qtyHint" class="muted" style="margin-top:3px;"></div>
+            </div>
+            <div class="form-row">
+              <label>Estimated Procurement Value</label>
+              <input type="text" id="estAmountInput" readonly value="-" style="background:#f4f6f4;font-weight:600;" />
+              <div id="rateHint" class="muted" style="margin-top:3px;"></div>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- Right: Payment & Submit -->
+      <section class="card">
+        <h2 class="card-title">2. Payment &amp; Confirmation</h2>
+
+        <div class="form-row">
+          <label for="paymentMethod">Payment Method</label>
+          <select id="paymentMethod">
+            <option value="UPI">UPI</option>
+            <option value="NET_BANKING">Net Banking</option>
+            <option value="CARD">Debit / Credit Card</option>
+            <option value="CASH">Cash at Centre</option>
+            <option value="ONLINE">Online Gateway</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <label for="gatewayOutcome">Payment Simulation (for Demo)</label>
+          <select id="gatewayOutcome">
+            <option value="SUCCESSFUL">Simulate Payment Successful</option>
+            <option value="FAILED">Simulate Payment Failed (keeps PENDING)</option>
+          </select>
+        </div>
+
+        <div class="summary-box" style="margin-bottom:14px;">
+          <div class="kv-list">
+            <div class="k">Farmer ID</div>
+            <div id="sumFarmerId">-</div>
+            <div class="k">Farmer Name</div>
+            <div id="sumFarmerName">-</div>
+            <div class="k">Booking Date</div>
+            <div id="sumBookingDate">-</div>
+            <div class="k">Estimated Amount</div>
+            <div id="sumEstAmount" style="font-weight:700;">-</div>
+          </div>
+        </div>
+
+        <button type="button" id="confirmBtn" class="btn" style="width:100%;">
+          Confirm Booking
+        </button>
+      </section>
+    </div>
+
+    <!-- Confirmation Receipt (shown after submission) -->
+    <section id="confirmationSection" class="card hidden">
+      <h2 class="card-title">Booking Confirmation</h2>
+      <div class="receipt-box">
+        <div class="kv-list" id="confirmationDetails"></div>
+      </div>
+      <div class="actions-inline" style="margin-top:14px;">
+        <a href="my-bookings.html" class="btn">Go to My Bookings</a>
+        <button type="button" class="btn btn-secondary" onclick="window.print()">Print Confirmation</button>
+        <button type="button" id="bookAnotherBtn" class="btn btn-secondary">Book Another Slot</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Farmer Procurement Slot Booking System (SIH26032)</span>
+    <span>Step 2 of 2: Slot Booking &amp; Payment</span>
+  </footer>
+
+  <script src="app.js"></script>
+  <script>
+    renderTopbar("booking");
+    let state = loadState();
+
+    const slotSelect = document.getElementById("slotSelect");
+    const slotSummary = document.getElementById("slotSummary");
+    const cropTypeSelect = document.getElementById("cropTypeSelect");
+    const cropSelect = document.getElementById("cropSelect");
+    const qtyInput = document.getElementById("qtyInput");
+    const qtyHint = document.getElementById("qtyHint");
+    const rateHint = document.getElementById("rateHint");
+    const estAmountInput = document.getElementById("estAmountInput");
+    const paymentMethod = document.getElementById("paymentMethod");
+    const gatewayOutcome = document.getElementById("gatewayOutcome");
+    const bookingAlert = document.getElementById("bookingAlert");
+    const confirmBtn = document.getElementById("confirmBtn");
+    const confirmationSection = document.getElementById("confirmationSection");
+    const confirmationDetails = document.getElementById("confirmationDetails");
+    const bookingFormGrid = document.getElementById("bookingFormGrid");
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    document.getElementById("sumFarmerId").textContent = state.currentUser.farmerId || "FRM-1042";
+    document.getElementById("sumFarmerName").textContent = state.currentUser.name;
+    document.getElementById("sumBookingDate").textContent = todayStr;
+
+    function populateSlots() {
+      const available = state.slots.filter(
+        (s) => s.status === "AVAILABLE" && s.capacity - s.bookedQty > 0
+      );
+      slotSelect.innerHTML = "";
+      if (available.length === 0) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "No available slots";
+        slotSelect.appendChild(opt);
+        return;
+      }
+
+      available.forEach((s) => {
+        const c = getCentre(state, s.centreId);
+        const rem = s.capacity - s.bookedQty;
+        const opt = document.createElement("option");
+        opt.value = s.slotId;
+        opt.textContent = `${c ? c.centreName : s.centreId} | ${s.date} (${s.startTime}-${s.endTime}) | ${rem} qtl left`;
+        slotSelect.appendChild(opt);
+      });
+
+      if (state.selectedSlotId && available.some((s) => s.slotId === state.selectedSlotId)) {
+        slotSelect.value = state.selectedSlotId;
+      }
+      updateSlotSummary();
+    }
+
+    function updateSlotSummary() {
+      const slot = getSlot(state, slotSelect.value);
+      if (!slot) {
+        slotSummary.innerHTML = '<div class="k">Slot</div><div>None selected</div>';
+        return;
+      }
+      const centre = getCentre(state, slot.centreId);
+      const rem = Math.max(0, slot.capacity - slot.bookedQty);
+      slotSummary.innerHTML = `
+        <div class="k">Centre</div><div>${centre ? centre.centreName : "-"} (${centre ? centre.district + ", " + centre.pincode : ""})</div>
+        <div class="k">Slot ID</div><div>${slot.slotId}</div>
+        <div class="k">Date &amp; Time</div><div>${slot.date}, ${slot.startTime} - ${slot.endTime}</div>
+        <div class="k">Remaining Capacity</div><div><strong>${rem} quintals</strong> (of ${slot.capacity})</div>
+      `;
+      qtyHint.textContent = `Maximum allowed for this slot: ${rem} quintals`;
+    }
+
+    function populateCropTypes() {
+      cropTypeSelect.innerHTML = "";
+      state.cropTypes.forEach((ct) => {
+        const opt = document.createElement("option");
+        opt.value = ct.cropTypeId;
+        opt.textContent = ct.typeName;
+        cropTypeSelect.appendChild(opt);
+      });
+      populateCrops();
+    }
+
+    function populateCrops() {
+      const ctId = cropTypeSelect.value;
+      const list = state.crops.filter((c) => c.cropTypeId === ctId);
+      cropSelect.innerHTML = "";
+      list.forEach((c) => {
+        const opt = document.createElement("option");
+        opt.value = c.cropId;
+        opt.textContent = `${c.cropName} (${formatCurrency(c.ratePerQuintal)}/qtl)`;
+        cropSelect.appendChild(opt);
+      });
+      updateEstimate();
+    }
+
+    function updateEstimate() {
+      const crop = getCrop(state, cropSelect.value);
+      const qty = parseFloat(qtyInput.value);
+      if (!crop || isNaN(qty) || qty <= 0) {
+        estAmountInput.value = "-";
+        rateHint.textContent = "";
+        document.getElementById("sumEstAmount").textContent = "-";
+        return;
+      }
+      const total = qty * crop.ratePerQuintal;
+      estAmountInput.value = formatCurrency(total);
+      rateHint.textContent = `Applicable rate: ${formatCurrency(crop.ratePerQuintal)} / quintal`;
+      document.getElementById("sumEstAmount").textContent = formatCurrency(total);
+    }
+
+    slotSelect.addEventListener("change", updateSlotSummary);
+    cropTypeSelect.addEventListener("change", populateCrops);
+    cropSelect.addEventListener("change", updateEstimate);
+    qtyInput.addEventListener("input", updateEstimate);
+
+    confirmBtn.addEventListener("click", () => {
+      state = loadState();
+      bookingAlert.classList.add("hidden");
+
+      const slot = getSlot(state, slotSelect.value);
+      const crop = getCrop(state, cropSelect.value);
+      const qty = parseFloat(qtyInput.value);
+
+      if (!slot || !crop || isNaN(qty) || qty <= 0) {
+        bookingAlert.textContent = "Please select a valid slot, crop, and quantity greater than 0.";
+        bookingAlert.className = "notice notice-error";
+        return;
+      }
+
+      const remaining = slot.capacity - slot.bookedQty;
+      if (qty > remaining) {
+        bookingAlert.textContent = `Cannot exceed slot capacity. Only ${remaining} quintals remaining for ${slot.slotId}.`;
+        bookingAlert.className = "notice notice-error";
+        return;
+      }
+
+      const estAmount = qty * crop.ratePerQuintal;
+      const method = paymentMethod.value;
+      const outcome = gatewayOutcome.value;
+      const paymentStatus = method === "CASH" ? "PENDING" : outcome;
+      const bookingStatus = paymentStatus === "SUCCESSFUL" ? "CONFIRMED" : "PENDING";
+
+      const bookingId = "BKG-" + Math.floor(5100 + Math.random() * 4800);
+      const paymentId = "PAY-" + Math.floor(8100 + Math.random() * 1800);
+
+      // Update slot booked capacity
+      slot.bookedQty += qty;
+      if (slot.bookedQty >= slot.capacity) {
+        slot.status = "BLOCKED";
+      }
+
+      const newBooking = {
+        bookingId,
+        farmerId: state.currentUser.farmerId || "FRM-1042",
+        farmerName: state.currentUser.name,
+        centreId: slot.centreId,
+        slotId: slot.slotId,
+        cropId: crop.cropId,
+        bookingDate: todayStr,
+        quantity: qty,
+        estimatedAmount: estAmount,
+        status: bookingStatus,
+        payment: {
+          paymentId,
+          amount: estAmount,
+          paymentDate: todayStr,
+          method,
+          status: paymentStatus
+        },
+        procurement: {
+          recordId: null,
+          receivedQuantity: null,
+          rate: null,
+          totalAmount: null,
+          status: "PENDING"
+        }
+      };
+
+      state.bookings.unshift(newBooking);
+
+      const centre = getCentre(state, slot.centreId);
+      state.notifications.unshift({
+        notificationId: "NTF-" + Math.floor(200 + Math.random() * 799),
+        type: bookingStatus === "CONFIRMED" ? "BOOKING_CONFIRMATION" : "PAYMENT_UPDATE",
+        message:
+          bookingStatus === "CONFIRMED"
+            ? `Booking ${bookingId} confirmed at ${centre ? centre.centreName : slot.centreId} on ${slot.date} (${slot.startTime}-${slot.endTime}).`
+            : `Booking ${bookingId} created with status PENDING (Payment ${paymentStatus}).`,
+        isRead: false,
+        createdAt: todayStr + " " + new Date().toTimeString().slice(0, 5)
+      });
+
+      saveState(state);
+
+      confirmationDetails.innerHTML = `
+        <div class="k">Booking ID</div><div><strong>${bookingId}</strong></div>
+        <div class="k">Booking Status</div><div><span class="${statusClass(bookingStatus)}">${bookingStatus}</span></div>
+        <div class="k">Farmer</div><div>${newBooking.farmerName} (${newBooking.farmerId})</div>
+        <div class="k">Centre</div><div>${centre ? centre.centreName : slot.centreId}</div>
+        <div class="k">Slot</div><div>${slot.date}, ${slot.startTime} - ${slot.endTime} (${slot.slotId})</div>
+        <div class="k">Crop &amp; Quantity</div><div>${crop.cropName} — ${qty} quintals</div>
+        <div class="k">Estimated Amount</div><div><strong>${formatCurrency(estAmount)}</strong></div>
+        <div class="k">Payment</div><div>${paymentId} via ${method} — <span class="${statusClass(paymentStatus)}">${paymentStatus}</span></div>
+      `;
+
+      bookingFormGrid.classList.add("hidden");
+      confirmationSection.classList.remove("hidden");
+      bookingAlert.textContent = "Booking record saved successfully.";
+      bookingAlert.className = "notice";
+      renderTopbar("booking");
+    });
+
+    document.getElementById("bookAnotherBtn").addEventListener("click", () => {
+      state = loadState();
+      confirmationSection.classList.add("hidden");
+      bookingFormGrid.classList.remove("hidden");
+      bookingAlert.classList.add("hidden");
+      populateSlots();
+    });
+
+    populateSlots();
+    populateCropTypes();
+  </script>
+</body>
+</html>

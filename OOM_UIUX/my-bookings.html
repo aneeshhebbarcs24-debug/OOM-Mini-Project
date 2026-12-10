@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Bookings &amp; Status — Farmer Procurement Slot Booking System</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header id="topbar" class="topbar"></header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1>My Bookings, Procurement Status &amp; Notifications</h1>
+        <p>Track bookings, reschedule or cancel slots, view payment status, and print procurement receipts.</p>
+      </div>
+      <a href="centres.html" class="btn">+ New Slot Booking</a>
+    </div>
+
+    <div id="actionMsg" class="notice hidden"></div>
+
+    <!-- Simple Stats -->
+    <section class="grid-3" style="margin-bottom:16px;" id="statsGrid"></section>
+
+    <!-- Bookings Table -->
+    <section class="card">
+      <h2 class="card-title">Booking History &amp; Current Status</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Booking ID</th>
+              <th>Centre &amp; Slot</th>
+              <th>Crop &amp; Qty</th>
+              <th>Booking Status</th>
+              <th>Payment Status</th>
+              <th>Procurement</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="bookingsTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Inline Reschedule Panel -->
+    <section id="reschedulePanel" class="card hidden">
+      <h2 class="card-title">Reschedule Booking <span id="reschBookingId"></span></h2>
+      <div class="form-grid" style="align-items:end;">
+        <div>
+          <label for="reschSlotSelect">Select New Available Slot</label>
+          <select id="reschSlotSelect"></select>
+        </div>
+        <div class="actions-inline">
+          <button type="button" id="saveReschBtn" class="btn">Confirm Reschedule</button>
+          <button type="button" id="cancelReschBtn" class="btn btn-secondary">Close</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Inline Receipt Panel -->
+    <section id="receiptPanel" class="card hidden">
+      <h2 class="card-title">Procurement Receipt</h2>
+      <div class="receipt-box">
+        <div class="kv-list" id="receiptDetails"></div>
+      </div>
+      <div class="actions-inline" style="margin-top:12px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="window.print()">Print Receipt</button>
+        <button type="button" id="closeReceiptBtn" class="btn btn-secondary btn-sm">Close</button>
+      </div>
+    </section>
+
+    <!-- Notifications -->
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2 class="card-title" style="margin:0;border:none;padding:0;">Notifications</h2>
+        <button type="button" id="markAllReadBtn" class="btn btn-secondary btn-sm">Mark All as Read</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>Message</th>
+              <th>Time</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="notifTbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Farmer Procurement Slot Booking System (SIH26032)</span>
+    <span>Farmer Status &amp; Notifications</span>
+  </footer>
+
+  <script src="app.js"></script>
+  <script>
+    renderTopbar("my-bookings");
+    let state = loadState();
+    let activeReschId = null;
+
+    const actionMsg = document.getElementById("actionMsg");
+    const statsGrid = document.getElementById("statsGrid");
+    const bookingsTbody = document.getElementById("bookingsTbody");
+    const notifTbody = document.getElementById("notifTbody");
+    const reschedulePanel = document.getElementById("reschedulePanel");
+    const reschSlotSelect = document.getElementById("reschSlotSelect");
+    const receiptPanel = document.getElementById("receiptPanel");
+    const receiptDetails = document.getElementById("receiptDetails");
+
+    function showNotice(text, isError) {
+      actionMsg.textContent = text;
+      actionMsg.className = isError ? "notice notice-error" : "notice";
+    }
+
+    function renderAll() {
+      state = loadState();
+      const total = state.bookings.length;
+      const active = state.bookings.filter(
+        (b) => b.status === "CONFIRMED" || b.status === "PENDING" || b.status === "RESCHEDULED"
+      ).length;
+      const completed = state.bookings.filter(
+        (b) => b.procurement && b.procurement.status === "COMPLETED"
+      ).length;
+
+      statsGrid.innerHTML = `
+        <div class="summary-stat"><div class="label">Total Bookings</div><div class="value">${total}</div></div>
+        <div class="summary-stat"><div class="label">Active / Upcoming</div><div class="value">${active}</div></div>
+        <div class="summary-stat"><div class="label">Procurement Completed</div><div class="value">${completed}</div></div>
+      `;
+
+      if (state.bookings.length === 0) {
+        bookingsTbody.innerHTML = '<tr><td colspan="7" class="muted">No bookings found.</td></tr>';
+      } else {
+        bookingsTbody.innerHTML = state.bookings
+          .map((b) => {
+            const centre = getCentre(state, b.centreId);
+            const slot = getSlot(state, b.slotId);
+            const crop = getCrop(state, b.cropId);
+            const pStatus = b.payment ? b.payment.status : "PENDING";
+            const procStatus = b.procurement ? b.procurement.status : "PENDING";
+            const canModify =
+              (b.status === "CONFIRMED" || b.status === "PENDING" || b.status === "RESCHEDULED") &&
+              procStatus === "PENDING";
+
+            return `
+              <tr>
+                <td>
+                  <strong>${b.bookingId}</strong>
+                  <div class="muted">${b.bookingDate}</div>
+                </td>
+                <td>
+                  <div>${centre ? centre.centreName : b.centreId}</div>
+                  <div class="muted">${slot ? slot.date + " (" + slot.startTime + "-" + slot.endTime + ")" : b.slotId}</div>
+                </td>
+                <td>
+                  <div>${crop ? crop.cropName : b.cropId}</div>
+                  <div class="muted">${b.quantity} qtl · Est. ${formatCurrency(b.estimatedAmount)}</div>
+                </td>
+                <td><span class="${statusClass(b.status)}">${b.status}</span></td>
+                <td>
+                  <span class="${statusClass(pStatus)}">${pStatus}</span>
+                  <div class="muted">${b.payment ? b.payment.method : "-"}</div>
+                </td>
+                <td>
+                  <span class="${statusClass(procStatus)}">${procStatus}</span>
+                  ${
+                    b.procurement && b.procurement.recordId
+                      ? `<div class="muted">${b.procurement.recordId}</div>`
+                      : ""
+                  }
+                </td>
+                <td>
+                  <div class="actions-inline">
+                    ${
+                      canModify
+                        ? `<button type="button" class="btn btn-secondary btn-sm" onclick="openReschedule('${b.bookingId}')">Reschedule</button>
+                           <button type="button" class="btn btn-danger btn-sm" onclick="cancelBooking('${b.bookingId}')">Cancel</button>`
+                        : ""
+                    }
+                    ${
+                      procStatus === "COMPLETED" || procStatus === "RECEIVED"
+                        ? `<button type="button" class="btn btn-sm" onclick="viewReceipt('${b.bookingId}')">Receipt</button>`
+                        : ""
+                    }
+                    ${!canModify && procStatus === "PENDING" ? '<span class="muted">-</span>' : ""}
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+
+      if (state.notifications.length === 0) {
+        notifTbody.innerHTML = '<tr><td colspan="5" class="muted">No notifications.</td></tr>';
+      } else {
+        notifTbody.innerHTML = state.notifications
+          .map((n) => {
+            return `
+              <tr style="${n.isRead ? "" : "font-weight:600;background-color:#f9fbf9;"}">
+                <td>${n.type}</td>
+                <td>${n.message}</td>
+                <td class="muted">${n.createdAt}</td>
+                <td>${n.isRead ? "Read" : "Unread"}</td>
+                <td>
+                  ${
+                    n.isRead
+                      ? '<span class="muted">-</span>'
+                      : `<button type="button" class="btn btn-secondary btn-sm" onclick="markRead('${n.notificationId}')">Mark Read</button>`
+                  }
+                </td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+
+      renderTopbar("my-bookings");
+    }
+
+    window.cancelBooking = function (bookingId) {
+      if (!confirm("Cancel booking " + bookingId + "? Slot capacity will be released.")) return;
+      const s = loadState();
+      const b = s.bookings.find((x) => x.bookingId === bookingId);
+      if (!b) return;
+      b.status = "CANCELLED";
+
+      const slot = getSlot(s, b.slotId);
+      if (slot) {
+        slot.bookedQty = Math.max(0, slot.bookedQty - b.quantity);
+        if (slot.status === "BLOCKED" && slot.bookedQty < slot.capacity) {
+          slot.status = "AVAILABLE";
+        }
+      }
+
+      s.notifications.unshift({
+        notificationId: "NTF-" + Math.floor(200 + Math.random() * 799),
+        type: "BOOKING_CANCELLED",
+        message: `Booking ${bookingId} was cancelled and slot capacity released.`,
+        isRead: false,
+        createdAt: new Date().toISOString().slice(0, 16).replace("T", " ")
+      });
+      saveState(s);
+      showNotice(`Booking ${bookingId} has been cancelled.`, false);
+      renderAll();
+    };
+
+    window.openReschedule = function (bookingId) {
+      const s = loadState();
+      const b = s.bookings.find((x) => x.bookingId === bookingId);
+      if (!b) return;
+
+      activeReschId = bookingId;
+      document.getElementById("reschBookingId").textContent = "(" + bookingId + ")";
+      const options = s.slots.filter(
+        (sl) =>
+          sl.slotId !== b.slotId &&
+          sl.status === "AVAILABLE" &&
+          sl.capacity - sl.bookedQty >= b.quantity
+      );
+
+      reschSlotSelect.innerHTML = "";
+      if (options.length === 0) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "No other slots have enough capacity";
+        reschSlotSelect.appendChild(opt);
+      } else {
+        options.forEach((sl) => {
+          const c = getCentre(s, sl.centreId);
+          const opt = document.createElement("option");
+          opt.value = sl.slotId;
+          opt.textContent = `${c ? c.centreName : sl.centreId} | ${sl.date} (${sl.startTime}-${sl.endTime}) | ${sl.capacity - sl.bookedQty} qtl free`;
+          reschSlotSelect.appendChild(opt);
+        });
+      }
+      reschedulePanel.classList.remove("hidden");
+      reschedulePanel.scrollIntoView({ behavior: "smooth" });
+    };
+
+    document.getElementById("saveReschBtn").addEventListener("click", () => {
+      const newSlotId = reschSlotSelect.value;
+      if (!activeReschId || !newSlotId) {
+        showNotice("Please select a valid new slot.", true);
+        return;
+      }
+      const s = loadState();
+      const b = s.bookings.find((x) => x.bookingId === activeReschId);
+      const oldSlot = getSlot(s, b.slotId);
+      const newSlot = getSlot(s, newSlotId);
+      if (!b || !newSlot) return;
+
+      if (oldSlot) {
+        oldSlot.bookedQty = Math.max(0, oldSlot.bookedQty - b.quantity);
+        if (oldSlot.bookedQty < oldSlot.capacity && oldSlot.status === "BLOCKED") {
+          oldSlot.status = "AVAILABLE";
+        }
+      }
+      newSlot.bookedQty += b.quantity;
+      if (newSlot.bookedQty >= newSlot.capacity) newSlot.status = "BLOCKED";
+
+      b.slotId = newSlot.slotId;
+      b.centreId = newSlot.centreId;
+      b.status = "RESCHEDULED";
+
+      s.notifications.unshift({
+        notificationId: "NTF-" + Math.floor(200 + Math.random() * 799),
+        type: "BOOKING_RESCHEDULED",
+        message: `Booking ${b.bookingId} rescheduled to ${newSlot.date} (${newSlot.startTime}-${newSlot.endTime}).`,
+        isRead: false,
+        createdAt: new Date().toISOString().slice(0, 16).replace("T", " ")
+      });
+
+      saveState(s);
+      reschedulePanel.classList.add("hidden");
+      showNotice(`Booking ${b.bookingId} rescheduled to ${newSlot.slotId}.`, false);
+      renderAll();
+    });
+
+    document.getElementById("cancelReschBtn").addEventListener("click", () => {
+      reschedulePanel.classList.add("hidden");
+    });
+
+    window.viewReceipt = function (bookingId) {
+      const s = loadState();
+      const b = s.bookings.find((x) => x.bookingId === bookingId);
+      if (!b || !b.procurement) return;
+      const centre = getCentre(s, b.centreId);
+      const crop = getCrop(s, b.cropId);
+      receiptDetails.innerHTML = `
+        <div class="k">Receipt ID</div><div><strong>${b.procurement.recordId || "-"}</strong></div>
+        <div class="k">Booking ID</div><div>${b.bookingId}</div>
+        <div class="k">Farmer</div><div>${b.farmerName} (${b.farmerId})</div>
+        <div class="k">Procurement Centre</div><div>${centre ? centre.centreName : b.centreId}</div>
+        <div class="k">Crop</div><div>${crop ? crop.cropName : b.cropId}</div>
+        <div class="k">Received Quantity</div><div>${b.procurement.receivedQuantity} quintals</div>
+        <div class="k">Applicable Rate</div><div>${formatCurrency(b.procurement.rate)} / qtl</div>
+        <div class="k">Total Payable Amount</div><div><strong>${formatCurrency(b.procurement.totalAmount)}</strong></div>
+        <div class="k">Procurement Status</div><div><span class="${statusClass(b.procurement.status)}">${b.procurement.status}</span></div>
+      `;
+      receiptPanel.classList.remove("hidden");
+      receiptPanel.scrollIntoView({ behavior: "smooth" });
+    };
+
+    document.getElementById("closeReceiptBtn").addEventListener("click", () => {
+      receiptPanel.classList.add("hidden");
+    });
+
+    window.markRead = function (notifId) {
+      const s = loadState();
+      const n = s.notifications.find((x) => x.notificationId === notifId);
+      if (n) n.isRead = true;
+      saveState(s);
+      renderAll();
+    };
+
+    document.getElementById("markAllReadBtn").addEventListener("click", () => {
+      const s = loadState();
+      s.notifications.forEach((n) => (n.isRead = true));
+      saveState(s);
+      renderAll();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

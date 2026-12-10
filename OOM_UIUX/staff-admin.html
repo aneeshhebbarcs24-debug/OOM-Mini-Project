@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Staff &amp; Admin Portal — Farmer Procurement Slot Booking System</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header id="topbar" class="topbar"></header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1>Staff &amp; Administrator Portal</h1>
+        <p>Manage slot availability, record farmer procurement details, configure centres/crops, and view reports.</p>
+      </div>
+      <button type="button" id="resetDemoBtn" class="btn btn-secondary btn-sm">Reset Sample Data</button>
+    </div>
+
+    <div class="tabs">
+      <button type="button" id="tabStaff" class="tab-btn active">Centre Staff: Slots &amp; Procurement</button>
+      <button type="button" id="tabAdmin" class="tab-btn">Administrator: Centres, Crops &amp; Reports</button>
+    </div>
+
+    <div id="portalMsg" class="notice hidden"></div>
+
+    <!-- STAFF VIEW -->
+    <div id="staffView">
+      <div class="grid-2">
+        <!-- Create Slot -->
+        <section class="card">
+          <h2 class="card-title">Create New Slot</h2>
+          <form id="createSlotForm">
+            <div class="form-row">
+              <label for="slotCentre">Procurement Centre</label>
+              <select id="slotCentre" required></select>
+            </div>
+            <div class="form-grid">
+              <div class="form-row">
+                <label for="slotDate">Date</label>
+                <input type="date" id="slotDate" value="2026-12-15" required />
+              </div>
+              <div class="form-row">
+                <label for="slotCap">Capacity (Quintals)</label>
+                <input type="number" id="slotCap" min="5" value="50" required />
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="form-row">
+                <label for="slotStart">Start Time</label>
+                <input type="time" id="slotStart" value="09:00" required />
+              </div>
+              <div class="form-row">
+                <label for="slotEnd">End Time</label>
+                <input type="time" id="slotEnd" value="12:00" required />
+              </div>
+            </div>
+            <button type="submit" class="btn">Add Slot</button>
+          </form>
+        </section>
+
+        <!-- Slot Availability Table -->
+        <section class="card">
+          <h2 class="card-title">Manage Slot Availability</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Slot &amp; Centre</th>
+                  <th>Date / Time</th>
+                  <th>Load</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="staffSlotsTbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- Bookings & Record Procurement -->
+      <section class="card">
+        <h2 class="card-title">Centre Bookings &amp; Procurement Recording</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Booking ID</th>
+                <th>Farmer</th>
+                <th>Centre / Slot</th>
+                <th>Crop (Booked)</th>
+                <th>Booking Status</th>
+                <th>Procurement Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="staffBookingsTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Inline Record Procurement Form -->
+      <section id="recordPanel" class="card hidden">
+        <h2 class="card-title">Record Procurement for <span id="recBookingLabel"></span></h2>
+        <form id="recordProcForm">
+          <div class="form-grid">
+            <div class="form-row">
+              <label for="recQty">Received Quantity (Quintals)</label>
+              <input type="number" id="recQty" min="0.5" step="0.1" required />
+            </div>
+            <div class="form-row">
+              <label for="recRate">Applicable Rate (₹ / Quintal)</label>
+              <input type="number" id="recRate" min="1" step="1" required />
+            </div>
+            <div class="form-row">
+              <label for="recStatus">Procurement Status</label>
+              <select id="recStatus">
+                <option value="RECEIVED">RECEIVED</option>
+                <option value="COMPLETED">COMPLETED</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>Calculated Total (₹)</label>
+              <input type="text" id="recTotalDisplay" readonly style="background:#f4f6f4;font-weight:600;" />
+            </div>
+          </div>
+          <div class="actions-inline">
+            <button type="submit" class="btn">Save Procurement Record</button>
+            <button type="button" id="closeRecordBtn" class="btn btn-secondary">Cancel</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <!-- ADMIN VIEW -->
+    <div id="adminView" class="hidden">
+      <div class="grid-2">
+        <!-- Add Procurement Centre -->
+        <section class="card">
+          <h2 class="card-title">Add Procurement Centre</h2>
+          <form id="addCentreForm">
+            <div class="form-row">
+              <label for="newCentreName">Centre Name</label>
+              <input type="text" id="newCentreName" placeholder="e.g. Satara Mandi Kendra" required />
+            </div>
+            <div class="form-grid">
+              <div class="form-row">
+                <label for="newDistrict">District</label>
+                <input type="text" id="newDistrict" placeholder="e.g. Satara" required />
+              </div>
+              <div class="form-row">
+                <label for="newState">State</label>
+                <input type="text" id="newState" placeholder="e.g. Maharashtra" required />
+              </div>
+              <div class="form-row">
+                <label for="newPincode">Pincode</label>
+                <input type="text" id="newPincode" placeholder="e.g. 415001" required />
+              </div>
+            </div>
+            <button type="submit" class="btn">Add Centre</button>
+          </form>
+        </section>
+
+        <!-- Add Crop -->
+        <section class="card">
+          <h2 class="card-title">Manage Crops &amp; Crop Types</h2>
+          <form id="addCropForm">
+            <div class="form-grid">
+              <div class="form-row">
+                <label for="newCropType">Crop Type</label>
+                <select id="newCropType" required></select>
+              </div>
+              <div class="form-row">
+                <label for="newCropName">Crop Name</label>
+                <input type="text" id="newCropName" placeholder="e.g. Bajra" required />
+              </div>
+              <div class="form-row">
+                <label for="newCropRate">Rate (₹ / Quintal)</label>
+                <input type="number" id="newCropRate" min="100" placeholder="e.g. 2625" required />
+              </div>
+            </div>
+            <button type="submit" class="btn">Add Crop</button>
+          </form>
+
+          <div class="table-wrap" style="margin-top:12px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Crop</th>
+                  <th>Type</th>
+                  <th>Rate / qtl</th>
+                </tr>
+              </thead>
+              <tbody id="adminCropsTbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- Summary Report -->
+      <section class="card">
+        <h2 class="card-title">Operational Summary Report (By Centre &amp; Status)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Centre</th>
+                <th>Total Slots</th>
+                <th>Total Bookings</th>
+                <th>Confirmed / Rescheduled</th>
+                <th>Completed Procurements</th>
+                <th>Total Booked Qty (qtl)</th>
+              </tr>
+            </thead>
+            <tbody id="reportTbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span>Farmer Procurement Slot Booking System (SIH26032)</span>
+    <span>Staff &amp; Administrator Operations</span>
+  </footer>
+
+  <script src="app.js"></script>
+  <script>
+    renderTopbar("staff-admin");
+    let state = loadState();
+    let activeRecordBookingId = null;
+
+    const tabStaff = document.getElementById("tabStaff");
+    const tabAdmin = document.getElementById("tabAdmin");
+    const staffView = document.getElementById("staffView");
+    const adminView = document.getElementById("adminView");
+    const portalMsg = document.getElementById("portalMsg");
+
+    function showPortalMsg(msg, isErr) {
+      portalMsg.textContent = msg;
+      portalMsg.className = isErr ? "notice notice-error" : "notice";
+    }
+
+    tabStaff.addEventListener("click", () => {
+      tabStaff.classList.add("active");
+      tabAdmin.classList.remove("active");
+      staffView.classList.remove("hidden");
+      adminView.classList.add("hidden");
+    });
+
+    tabAdmin.addEventListener("click", () => {
+      tabAdmin.classList.add("active");
+      tabStaff.classList.remove("active");
+      adminView.classList.remove("hidden");
+      staffView.classList.add("hidden");
+    });
+
+    if (state.currentUser && state.currentUser.role === "ADMIN") {
+      tabAdmin.click();
+    }
+
+    function renderPortal() {
+      state = loadState();
+
+      // Populate centre dropdown
+      const slotCentre = document.getElementById("slotCentre");
+      slotCentre.innerHTML = state.centres
+        .map((c) => `<option value="${c.centreId}">${c.centreName} (${c.district})</option>`)
+        .join("");
+
+      // Populate crop type dropdown
+      const newCropType = document.getElementById("newCropType");
+      newCropType.innerHTML = state.cropTypes
+        .map((ct) => `<option value="${ct.cropTypeId}">${ct.typeName}</option>`)
+        .join("");
+
+      // Staff Slots Table
+      document.getElementById("staffSlotsTbody").innerHTML = state.slots
+        .map((s) => {
+          const c = getCentre(state, s.centreId);
+          return `
+            <tr>
+              <td><strong>${s.slotId}</strong><div class="muted">${c ? c.centreName : s.centreId}</div></td>
+              <td>${s.date}<div class="muted">${s.startTime} - ${s.endTime}</div></td>
+              <td>${s.bookedQty} / ${s.capacity} qtl</td>
+              <td><span class="${statusClass(s.status)}">${s.status}</span></td>
+              <td>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="toggleSlot('${s.slotId}')">
+                  ${s.status === "BLOCKED" ? "Unblock" : "Block"}
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      // Staff Bookings Table
+      document.getElementById("staffBookingsTbody").innerHTML = state.bookings
+        .map((b) => {
+          const c = getCentre(state, b.centreId);
+          const s = getSlot(state, b.slotId);
+          const cr = getCrop(state, b.cropId);
+          const procStatus = b.procurement ? b.procurement.status : "PENDING";
+          return `
+            <tr>
+              <td><strong>${b.bookingId}</strong></td>
+              <td>${b.farmerName}<div class="muted">${b.farmerId}</div></td>
+              <td>${c ? c.centreName : b.centreId}<div class="muted">${s ? s.date + " " + s.startTime : b.slotId}</div></td>
+              <td>${cr ? cr.cropName : b.cropId}<div class="muted">${b.quantity} qtl</div></td>
+              <td><span class="${statusClass(b.status)}">${b.status}</span></td>
+              <td><span class="${statusClass(procStatus)}">${procStatus}</span></td>
+              <td>
+                ${
+                  b.status !== "CANCELLED"
+                    ? `<button type="button" class="btn btn-sm" onclick="openRecordPanel('${b.bookingId}')">Record / Update</button>`
+                    : '<span class="muted">Cancelled</span>'
+                }
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      // Admin Crops Table
+      document.getElementById("adminCropsTbody").innerHTML = state.crops
+        .map((cr) => {
+          const ct = state.cropTypes.find((x) => x.cropTypeId === cr.cropTypeId);
+          return `
+            <tr>
+              <td>${cr.cropName}</td>
+              <td>${ct ? ct.typeName : cr.cropTypeId}</td>
+              <td>${formatCurrency(cr.ratePerQuintal)}</td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      // Admin Report Table
+      document.getElementById("reportTbody").innerHTML = state.centres
+        .map((c) => {
+          const cSlots = state.slots.filter((s) => s.centreId === c.centreId);
+          const cBookings = state.bookings.filter((b) => b.centreId === c.centreId);
+          const conf = cBookings.filter((b) => b.status === "CONFIRMED" || b.status === "RESCHEDULED").length;
+          const comp = cBookings.filter((b) => b.procurement && b.procurement.status === "COMPLETED").length;
+          const qty = cBookings
+            .filter((b) => b.status !== "CANCELLED")
+            .reduce((acc, b) => acc + Number(b.quantity || 0), 0);
+
+          return `
+            <tr>
+              <td><strong>${c.centreName}</strong><div class="muted">${c.district}, ${c.state}</div></td>
+              <td>${cSlots.length}</td>
+              <td>${cBookings.length}</td>
+              <td>${conf}</td>
+              <td>${comp}</td>
+              <td>${qty} qtl</td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    window.toggleSlot = function (slotId) {
+      const s = loadState();
+      const slot = getSlot(s, slotId);
+      if (!slot) return;
+      slot.status = slot.status === "BLOCKED" ? "AVAILABLE" : "BLOCKED";
+      saveState(s);
+      showPortalMsg(`Slot ${slotId} marked as ${slot.status}.`, false);
+      renderPortal();
+    };
+
+    document.getElementById("createSlotForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const s = loadState();
+      const newSlot = {
+        slotId: "SLT-" + Math.floor(210 + Math.random() * 780),
+        centreId: document.getElementById("slotCentre").value,
+        date: document.getElementById("slotDate").value,
+        startTime: document.getElementById("slotStart").value,
+        endTime: document.getElementById("slotEnd").value,
+        capacity: parseInt(document.getElementById("slotCap").value, 10),
+        bookedQty: 0,
+        status: "AVAILABLE"
+      };
+      s.slots.push(newSlot);
+      saveState(s);
+      showPortalMsg(`New slot ${newSlot.slotId} created.`, false);
+      renderPortal();
+    });
+
+    window.openRecordPanel = function (bookingId) {
+      const s = loadState();
+      const b = s.bookings.find((x) => x.bookingId === bookingId);
+      if (!b) return;
+      const cr = getCrop(s, b.cropId);
+      activeRecordBookingId = bookingId;
+      document.getElementById("recBookingLabel").textContent = `${bookingId} (${b.farmerName})`;
+      document.getElementById("recQty").value =
+        b.procurement && b.procurement.receivedQuantity ? b.procurement.receivedQuantity : b.quantity;
+      document.getElementById("recRate").value =
+        b.procurement && b.procurement.rate ? b.procurement.rate : cr ? cr.ratePerQuintal : 2200;
+      document.getElementById("recStatus").value =
+        b.procurement && b.procurement.status !== "PENDING" ? b.procurement.status : "COMPLETED";
+      updateRecTotal();
+      document.getElementById("recordPanel").classList.remove("hidden");
+      document.getElementById("recordPanel").scrollIntoView({ behavior: "smooth" });
+    };
+
+    function updateRecTotal() {
+      const q = parseFloat(document.getElementById("recQty").value);
+      const r = parseFloat(document.getElementById("recRate").value);
+      document.getElementById("recTotalDisplay").value =
+        !isNaN(q) && !isNaN(r) ? formatCurrency(q * r) : "-";
+    }
+
+    document.getElementById("recQty").addEventListener("input", updateRecTotal);
+    document.getElementById("recRate").addEventListener("input", updateRecTotal);
+    document.getElementById("closeRecordBtn").addEventListener("click", () => {
+      document.getElementById("recordPanel").classList.add("hidden");
+    });
+
+    document.getElementById("recordProcForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!activeRecordBookingId) return;
+      const s = loadState();
+      const b = s.bookings.find((x) => x.bookingId === activeRecordBookingId);
+      if (!b) return;
+
+      const q = parseFloat(document.getElementById("recQty").value);
+      const r = parseFloat(document.getElementById("recRate").value);
+      const st = document.getElementById("recStatus").value;
+      const recId =
+        b.procurement && b.procurement.recordId
+          ? b.procurement.recordId
+          : "PRC-" + Math.floor(3100 + Math.random() * 6800);
+
+      b.procurement = {
+        recordId: recId,
+        receivedQuantity: q,
+        rate: r,
+        totalAmount: q * r,
+        status: st
+      };
+
+      s.notifications.unshift({
+        notificationId: "NTF-" + Math.floor(200 + Math.random() * 799),
+        type: "PROCUREMENT_UPDATE",
+        message: `Procurement ${st} for Booking ${b.bookingId} (${q} qtl, Total ${formatCurrency(q * r)}). Receipt ${recId}.`,
+        isRead: false,
+        createdAt: new Date().toISOString().slice(0, 16).replace("T", " ")
+      });
+
+      saveState(s);
+      document.getElementById("recordPanel").classList.add("hidden");
+      showPortalMsg(`Procurement record ${recId} saved for ${b.bookingId}.`, false);
+      renderPortal();
+    });
+
+    document.getElementById("addCentreForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const s = loadState();
+      const newC = {
+        centreId: "CTR-0" + (s.centres.length + 1),
+        centreName: document.getElementById("newCentreName").value.trim(),
+        district: document.getElementById("newDistrict").value.trim(),
+        state: document.getElementById("newState").value.trim(),
+        pincode: document.getElementById("newPincode").value.trim()
+      };
+      s.centres.push(newC);
+      saveState(s);
+      e.target.reset();
+      showPortalMsg(`Procurement centre ${newC.centreName} added.`, false);
+      renderPortal();
+    });
+
+    document.getElementById("addCropForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const s = loadState();
+      const newCr = {
+        cropId: "CRP-0" + (s.crops.length + 1),
+        cropTypeId: document.getElementById("newCropType").value,
+        cropName: document.getElementById("newCropName").value.trim(),
+        ratePerQuintal: parseFloat(document.getElementById("newCropRate").value)
+      };
+      s.crops.push(newCr);
+      saveState(s);
+      e.target.reset();
+      showPortalMsg(`Crop ${newCr.cropName} added.`, false);
+      renderPortal();
+    });
+
+    document.getElementById("resetDemoBtn").addEventListener("click", () => {
+      resetDemoState();
+      showPortalMsg("Sample data reset to defaults.", false);
+      renderPortal();
+    });
+
+    renderPortal();
+  </script>
+</body>
+</html>

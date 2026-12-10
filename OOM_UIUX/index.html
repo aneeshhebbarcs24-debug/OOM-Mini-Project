@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login / Register — Farmer Procurement Slot Booking System</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        Farmer Procurement Slot Booking
+        <span class="brand-sub">SIH26032 — Agricultural Procurement Portal</span>
+      </div>
+      <div class="user-bar">
+        <label for="authLang" style="color:#e6efe7;margin:0;font-weight:400;">Language:</label>
+        <select id="authLang" class="lang-select">
+          <option value="en">English</option>
+          <option value="hi">हिन्दी</option>
+          <option value="mr">मराठी</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <main class="auth-wrap">
+    <div class="card">
+      <div class="tabs" style="margin-bottom:14px;">
+        <button type="button" id="tabLogin" class="tab-btn active">Login</button>
+        <button type="button" id="tabRegister" class="tab-btn">Farmer Registration</button>
+      </div>
+
+      <div id="authMsg" class="notice hidden"></div>
+
+      <!-- Login Form -->
+      <form id="loginForm">
+        <div class="form-row">
+          <label for="loginRole">User Role</label>
+          <select id="loginRole" required>
+            <option value="FARMER">Farmer</option>
+            <option value="STAFF">Procurement-Centre Staff</option>
+            <option value="ADMIN">Administrator</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <label for="loginEmail">Email or Mobile Number</label>
+          <input type="text" id="loginEmail" value="ramesh.patil@example.com" required />
+        </div>
+
+        <div class="form-row">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" value="farmer123" required />
+        </div>
+
+        <div class="actions-inline" style="margin-top:14px;">
+          <button type="submit" class="btn" style="flex:1;">Login</button>
+        </div>
+      </form>
+
+      <!-- Register Form -->
+      <form id="registerForm" class="hidden">
+        <div class="form-row">
+          <label for="regName">Full Name</label>
+          <input type="text" id="regName" placeholder="e.g. Suresh Kulkarni" required />
+        </div>
+
+        <div class="form-row">
+          <label for="regContact">Mobile Number</label>
+          <input type="text" id="regContact" placeholder="10-digit mobile number" required />
+        </div>
+
+        <div class="form-row">
+          <label for="regEmail">Email Address</label>
+          <input type="email" id="regEmail" placeholder="name@example.com" required />
+        </div>
+
+        <div class="form-row">
+          <label for="regAddress">Village / Address</label>
+          <input type="text" id="regAddress" placeholder="Village, Taluka, District" required />
+        </div>
+
+        <div class="form-row">
+          <label for="regPassword">Password</label>
+          <input type="password" id="regPassword" placeholder="Create password" required />
+        </div>
+
+        <button type="submit" class="btn" style="width:100%;margin-top:6px;">Create Farmer Account</button>
+      </form>
+    </div>
+
+    <p class="muted" style="text-align:center;">
+      Pages in this prototype:
+      <a href="centres.html">Centres &amp; Slots</a> ·
+      <a href="booking.html">Book Slot</a> ·
+      <a href="my-bookings.html">My Bookings</a> ·
+      <a href="staff-admin.html">Staff / Admin</a>
+    </p>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    const tabLogin = document.getElementById("tabLogin");
+    const tabRegister = document.getElementById("tabRegister");
+    const loginForm = document.getElementById("loginForm");
+    const registerForm = document.getElementById("registerForm");
+    const authMsg = document.getElementById("authMsg");
+    const loginRole = document.getElementById("loginRole");
+    const loginEmail = document.getElementById("loginEmail");
+
+    tabLogin.addEventListener("click", () => {
+      tabLogin.classList.add("active");
+      tabRegister.classList.remove("active");
+      loginForm.classList.remove("hidden");
+      registerForm.classList.add("hidden");
+      authMsg.classList.add("hidden");
+    });
+
+    tabRegister.addEventListener("click", () => {
+      tabRegister.classList.add("active");
+      tabLogin.classList.remove("active");
+      registerForm.classList.remove("hidden");
+      loginForm.classList.add("hidden");
+      authMsg.classList.add("hidden");
+    });
+
+    loginRole.addEventListener("change", () => {
+      if (loginRole.value === "FARMER") {
+        loginEmail.value = "ramesh.patil@example.com";
+      } else if (loginRole.value === "STAFF") {
+        loginEmail.value = "staff.shirur@mandi.gov.in";
+      } else {
+        loginEmail.value = "admin@procurement.gov.in";
+      }
+    });
+
+    loginForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const email = loginEmail.value.trim();
+      const pass = document.getElementById("loginPassword").value.trim();
+      if (!email || !pass) {
+        authMsg.textContent = "Please enter both email/mobile and password.";
+        authMsg.className = "notice notice-error";
+        return;
+      }
+
+      const state = loadState();
+      const role = loginRole.value;
+      if (role === "FARMER") {
+        state.currentUser = {
+          role: "FARMER",
+          userId: "USR-101",
+          farmerId: "FRM-1042",
+          name: "Ramesh Patil",
+          contactNo: "9876543210",
+          email: email,
+          address: "Village Shirur, Pune"
+        };
+        saveState(state);
+        window.location.href = "centres.html";
+      } else if (role === "STAFF") {
+        state.currentUser = {
+          role: "STAFF",
+          userId: "USR-201",
+          staffId: "STF-09",
+          centreId: "CTR-01",
+          name: "Anil Deshmukh (Staff)",
+          email: email
+        };
+        saveState(state);
+        window.location.href = "staff-admin.html";
+      } else {
+        state.currentUser = {
+          role: "ADMIN",
+          userId: "USR-001",
+          adminId: "ADM-01",
+          name: "Priya Sharma (Admin)",
+          email: email
+        };
+        saveState(state);
+        window.location.href = "staff-admin.html";
+      }
+    });
+
+    registerForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("regName").value.trim();
+      const contactNo = document.getElementById("regContact").value.trim();
+      const email = document.getElementById("regEmail").value.trim();
+      const address = document.getElementById("regAddress").value.trim();
+      const password = document.getElementById("regPassword").value.trim();
+
+      if (!name || !contactNo || !email || !address || !password) {
+        authMsg.textContent = "All registration fields are required.";
+        authMsg.className = "notice notice-error";
+        return;
+      }
+
+      const state = loadState();
+      const newId = "FRM-" + Math.floor(1100 + Math.random() * 8800);
+      state.currentUser = {
+        role: "FARMER",
+        userId: "USR-" + Math.floor(200 + Math.random() * 700),
+        farmerId: newId,
+        name: name,
+        contactNo: contactNo,
+        email: email,
+        address: address
+      };
+      saveState(state);
+      window.location.href = "centres.html";
+    });
+  </script>
+</body>
+</html>

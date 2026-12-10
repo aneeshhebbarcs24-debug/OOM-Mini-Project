@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Procurement Centres &amp; Slots — Farmer Procurement Slot Booking System</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header id="topbar" class="topbar"></header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1>Procurement Centres &amp; Available Slots</h1>
+        <p>Select a procurement centre to view available time slots and remaining capacity.</p>
+      </div>
+      <a href="my-bookings.html" class="btn btn-secondary">View My Bookings</a>
+    </div>
+
+    <!-- Search & Filter -->
+    <section class="card">
+      <div class="form-grid">
+        <div>
+          <label for="searchInput">Search Centre or Pincode</label>
+          <input type="text" id="searchInput" placeholder="e.g. Shirur, Pune, 412210" />
+        </div>
+        <div>
+          <label for="stateFilter">State</label>
+          <select id="stateFilter">
+            <option value="">All States</option>
+          </select>
+        </div>
+        <div>
+          <label for="districtFilter">District</label>
+          <select id="districtFilter">
+            <option value="">All Districts</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <!-- Centres List -->
+      <section class="card">
+        <h2 class="card-title">1. Select Procurement Centre</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Centre Name</th>
+                <th>Location</th>
+                <th>Pincode</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="centresTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Slots List -->
+      <section class="card">
+        <h2 class="card-title" id="slotsHeading">2. Slots at Selected Centre</h2>
+        <div id="slotsNotice" class="muted" style="margin-bottom:10px;">
+          Showing slots for the selected procurement centre.
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date &amp; Time</th>
+                <th>Available / Total</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="slotsTbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span>Farmer Procurement Slot Booking System (SIH26032)</span>
+    <span>Step 1 of 2: Discover Centre &amp; Slot</span>
+  </footer>
+
+  <script src="app.js"></script>
+  <script>
+    renderTopbar("centres");
+    const state = loadState();
+    let selectedCentreId = state.centres[0] ? state.centres[0].centreId : "";
+
+    const searchInput = document.getElementById("searchInput");
+    const stateFilter = document.getElementById("stateFilter");
+    const districtFilter = document.getElementById("districtFilter");
+    const centresTbody = document.getElementById("centresTbody");
+    const slotsTbody = document.getElementById("slotsTbody");
+    const slotsHeading = document.getElementById("slotsHeading");
+
+    function populateLocationFilters() {
+      const states = [...new Set(state.centres.map((c) => c.state))];
+      states.forEach((s) => {
+        const opt = document.createElement("option");
+        opt.value = s;
+        opt.textContent = s;
+        stateFilter.appendChild(opt);
+      });
+
+      const districts = [...new Set(state.centres.map((c) => c.district))];
+      districts.forEach((d) => {
+        const opt = document.createElement("option");
+        opt.value = d;
+        opt.textContent = d;
+        districtFilter.appendChild(opt);
+      });
+    }
+
+    function renderCentres() {
+      const q = searchInput.value.trim().toLowerCase();
+      const st = stateFilter.value;
+      const dist = districtFilter.value;
+
+      const filtered = state.centres.filter((c) => {
+        const matchesQ =
+          !q ||
+          c.centreName.toLowerCase().includes(q) ||
+          c.district.toLowerCase().includes(q) ||
+          c.pincode.includes(q);
+        const matchesState = !st || c.state === st;
+        const matchesDist = !dist || c.district === dist;
+        return matchesQ && matchesState && matchesDist;
+      });
+
+      if (filtered.length === 0) {
+        centresTbody.innerHTML = '<tr><td colspan="4" class="muted">No matching centres found.</td></tr>';
+        slotsTbody.innerHTML = "";
+        return;
+      }
+
+      if (!filtered.some((c) => c.centreId === selectedCentreId)) {
+        selectedCentreId = filtered[0].centreId;
+      }
+
+      centresTbody.innerHTML = filtered
+        .map((c) => {
+          const isSel = c.centreId === selectedCentreId;
+          return `
+            <tr style="${isSel ? "background-color:#f1f7f2;" : ""}">
+              <td>
+                <strong>${c.centreName}</strong>
+                <div class="muted">${c.centreId}</div>
+              </td>
+              <td>${c.district}, ${c.state}</td>
+              <td>${c.pincode}</td>
+              <td>
+                <button type="button" class="btn btn-sm ${isSel ? "" : "btn-secondary"}" onclick="selectCentre('${c.centreId}')">
+                  ${isSel ? "Selected" : "View Slots"}
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      renderSlots();
+    }
+
+    function renderSlots() {
+      const centre = getCentre(state, selectedCentreId);
+      slotsHeading.textContent = centre
+        ? `2. Slots at ${centre.centreName}`
+        : "2. Slots at Selected Centre";
+
+      const slots = state.slots.filter((s) => s.centreId === selectedCentreId);
+      if (slots.length === 0) {
+        slotsTbody.innerHTML = '<tr><td colspan="4" class="muted">No slots scheduled for this centre.</td></tr>';
+        return;
+      }
+
+      slotsTbody.innerHTML = slots
+        .map((s) => {
+          const remaining = Math.max(0, s.capacity - s.bookedQty);
+          const canBook = s.status === "AVAILABLE" && remaining > 0;
+          return `
+            <tr>
+              <td>
+                <strong>${s.date}</strong>
+                <div class="muted">${s.startTime} - ${s.endTime} (${s.slotId})</div>
+              </td>
+              <td>${remaining} / ${s.capacity} qtl</td>
+              <td><span class="${statusClass(s.status)}">${s.status}</span></td>
+              <td>
+                ${
+                  canBook
+                    ? `<button type="button" class="btn btn-sm" onclick="bookSlot('${s.slotId}')">Select Slot</button>`
+                    : `<button type="button" class="btn btn-sm btn-secondary" disabled>Unavailable</button>`
+                }
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    window.selectCentre = function (centreId) {
+      selectedCentreId = centreId;
+      renderCentres();
+    };
+
+    window.bookSlot = function (slotId) {
+      const latest = loadState();
+      latest.selectedSlotId = slotId;
+      saveState(latest);
+      window.location.href = "booking.html";
+    };
+
+    searchInput.addEventListener("input", renderCentres);
+    stateFilter.addEventListener("change", renderCentres);
+    districtFilter.addEventListener("change", renderCentres);
+
+    populateLocationFilters();
+    renderCentres();
+  </script>
+</body>
+</html>
